@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>iPhone Facture Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/signature_pad/4.1.7/signature_pad.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --noir:#0A0A0F;--blanc:#F5F4F0;--or:#C9A84C;--or2:#F0C96B;
+            --gris:#13131A;--gris2:#1C1C26;--texte:#7A7A8F;
+            --rouge:#E05555;--vert:#4CAF7D;--sw:240px;
+        }
+        html{font-size:16px}
+        body{font-family:'DM Sans',sans-serif;background:var(--gris);color:var(--blanc);min-height:100vh;display:flex;overflow-x:hidden}
+
+        /* SIDEBAR */
+        .sidebar{width:var(--sw);background:var(--noir);border-right:1px solid rgba(255,255,255,0.05);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1)}
+        .sb-brand{padding:18px 16px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px}
+        .sb-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--or),var(--or2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+        .sb-name{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;line-height:1.2}
+        .sb-name span{color:var(--or)}
+        .sb-sub{font-size:10px;color:var(--texte)}
+        .sb-nav{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:3px;overflow-y:auto}
+        .nav-sec{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--texte);padding:10px 8px 5px;margin-top:6px}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px;color:var(--texte);transition:all .15s;text-decoration:none}
+        .nav-item:hover{background:rgba(255,255,255,0.05);color:var(--blanc)}
+        .nav-item.active{background:rgba(201,168,76,0.12);color:var(--or)}
+        .nav-icon{font-size:15px;width:18px;text-align:center}
+        .sb-user{padding:14px 12px;border-top:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px}
+        .u-avatar{width:32px;height:32px;background:linear-gradient(135deg,var(--or),var(--or2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--noir);flex-shrink:0}
+        .u-info{flex:1;min-width:0}
+        .u-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .u-role{font-size:10px;color:var(--texte)}
+        .btn-logout{background:none;border:none;cursor:pointer;color:var(--texte);font-size:16px;padding:4px;border-radius:6px;transition:color .15s}
+        .btn-logout:hover{color:var(--rouge)}
+        .sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:190;backdrop-filter:blur(2px)}
+        .sb-overlay.open{display:block}
+
+        /* MAIN */
+        .main{margin-left:var(--sw);flex:1;display:flex;flex-direction:column;min-height:100vh;min-width:0}
+        .topbar{background:var(--noir);border-bottom:1px solid rgba(255,255,255,0.05);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;gap:12px}
+        .topbar-l{display:flex;align-items:center;gap:12px}
+        .menu-btn{display:none;background:none;border:none;color:var(--blanc);font-size:22px;cursor:pointer;padding:2px}
+        .top-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700}
+        .top-clock{font-size:12px;color:var(--texte);white-space:nowrap}
+        .live{color:var(--or);font-weight:500}
+
+        /* PAGES */
+        .page{display:none;padding:22px;animation:fadeUp .3s ease}
+        .page.active{display:block}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+        /* STATS */
+        .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+        .stat-card{background:var(--gris2);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:16px;transition:transform .2s}
+        .stat-card:hover{transform:translateY(-2px)}
+        .stat-label{font-size:11px;color:var(--texte);text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+        .stat-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:800}
+        .stat-val.or{color:var(--or)}
+        .stat-sub{font-size:11px;color:var(--texte);margin-top:2px}
+
+        /* SECTION */
+        .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+        .sec-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
+        .sec-sub{font-size:12px;color:var(--texte);margin-top:2px}
+
+        /* FORM */
+        .form-card{background:var(--gris2);border:1px solid rgba(255,255,255,0.06);border-radius:18px;padding:22px;max-width:880px}
+        .frow{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+        .frow.three{grid-template-columns:1fr 1fr 1fr}
+        .frow.one{grid-template-columns:1fr}
+        .fgroup{display:flex;flex-direction:column;gap:6px}
+        .flabel{font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--texte)}
+        .flabel .req{color:var(--or);margin-left:2px}
+        .fcontrol{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 13px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--blanc);outline:none;transition:all .2s;width:100%}
+        .fcontrol:focus{border-color:var(--or);background:rgba(201,168,76,0.05);box-shadow:0 0 0 3px rgba(201,168,76,0.08)}
+        .fcontrol::placeholder{color:rgba(255,255,255,0.18)}
+        select.fcontrol option{background:var(--gris2)}
+        textarea.fcontrol{resize:vertical;min-height:75px}
+        .fdiv{border:none;border-top:1px solid rgba(255,255,255,0.06);margin:18px 0}
+        .fsub{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--or);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+        /* DOUBLE SIGNATURES */
+        .sigs-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+        .sig-blk{display:flex;flex-direction:column;gap:7px}
+        .sig-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600}
+        .role-badge{font-size:10px;padding:3px 8px;border-radius:20px;font-weight:600}
+        .role-v{background:rgba(201,168,76,0.15);color:var(--or)}
+        .role-c{background:rgba(76,175,125,0.15);color:var(--vert)}
+        .sig-wrap{background:#ffffff;border:1.5px solid rgba(201,168,76,0.4);border-radius:10px;overflow:hidden;position:relative;transition:border-color .2s}
+        .sig-wrap:hover{border-color:var(--or)}
+        .sig-wrap canvas{display:block;width:100% !important;height:130px !important;cursor:crosshair;touch-action:none;border-radius:8px}
+        .sig-hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:12px;color:rgba(0,0,0,0.25);pointer-events:none;text-align:center;white-space:nowrap}
+        .sig-acts{display:flex;gap:6px}
+
+        /* TOTAL */
+        .total-box{background:linear-gradient(135deg,rgba(201,168,76,0.12),rgba(201,168,76,0.05));border:1px solid rgba(201,168,76,0.25);border-radius:12px;padding:13px 17px;display:flex;align-items:center;justify-content:space-between;margin:10px 0 18px;flex-wrap:wrap;gap:8px}
+        .total-lbl{font-size:13px;color:var(--texte)}
+        .total-amt{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--or)}
+
+        /* BUTTONS */
+        .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 17px;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;border:none;cursor:pointer;transition:all .2s;text-decoration:none;white-space:nowrap}
+        .btn-p{background:linear-gradient(135deg,var(--or),var(--or2));color:var(--noir);font-weight:700}
+        .btn-p:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(201,168,76,.3)}
+        .btn-g{background:rgba(255,255,255,0.05);color:var(--blanc);border:1px solid rgba(255,255,255,0.1)}
+        .btn-g:hover{background:rgba(255,255,255,0.1)}
+        .btn-d{background:rgba(224,85,85,0.12);color:var(--rouge);border:1px solid rgba(224,85,85,0.2)}
+        .btn-d:hover{background:rgba(224,85,85,0.22)}
+        .btn-s{background:rgba(76,175,125,0.12);color:var(--vert);border:1px solid rgba(76,175,125,0.2)}
+        .btn-s:hover{background:rgba(76,175,125,0.22)}
+        .btn-sm{padding:6px 11px;font-size:12px}
+        .btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+        .btn-grp{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
+
+        /* TABLE */
+        .search-bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+        .sw{position:relative;flex:1;min-width:180px}
+        .s-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--texte);font-size:13px;pointer-events:none}
+        .s-input{width:100%;background:var(--gris2);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 13px 10px 36px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--blanc);outline:none;transition:border-color .2s}
+        .s-input:focus{border-color:var(--or)}
+        .s-input::placeholder{color:rgba(255,255,255,0.2)}
+        .tw{background:var(--gris2);border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden;overflow-x:auto}
+        table{width:100%;border-collapse:collapse;min-width:580px}
+        thead{background:rgba(255,255,255,0.03)}
+        th{padding:11px 13px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--texte);border-bottom:1px solid rgba(255,255,255,0.05);white-space:nowrap}
+        td{padding:11px 13px;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle}
+        tr:last-child td{border-bottom:none}
+        tr:hover td{background:rgba(255,255,255,0.02)}
+        .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600}
+        .b-or{background:rgba(201,168,76,0.15);color:var(--or)}
+        .b-gr{background:rgba(76,175,125,0.15);color:var(--vert)}
+        .pagination{display:flex;gap:5px;margin-top:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+        .pg-btn{width:31px;height:31px;background:var(--gris2);border:1px solid rgba(255,255,255,0.08);border-radius:8px;color:var(--texte);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+        .pg-btn:hover,.pg-btn.active{background:rgba(201,168,76,0.15);color:var(--or);border-color:rgba(201,168,76,0.3)}
+
+        /* MODAL */
+        .mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(4px);padding:16px}
+        .mo.open{display:flex;animation:fadeUp .2s}
+        .modal{background:var(--gris2);border:1px solid rgba(255,255,255,0.1);border-radius:18px;padding:22px;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;animation:slideUp .3s cubic-bezier(.16,1,.3,1)}
+        .modal-wide{max-width:760px}
+        @keyframes slideUp{from{transform:scale(.95) translateY(10px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+        .mo-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+        .mo-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700}
+        .mo-x{background:none;border:none;color:var(--texte);font-size:22px;cursor:pointer;line-height:1;padding:2px}
+        .mo-x:hover{color:var(--blanc)}
+
+        /* INVOICE */
+        .inv{background:white;color:#111;border-radius:10px;padding:28px;font-family:'DM Sans',sans-serif}
+        .inv-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+        .inv-brand{font-size:19px;font-weight:800;color:#C9A84C;font-family:'Syne',sans-serif}
+        .inv-sub{font-size:11px;color:#888;margin-top:3px}
+        .inv-badge{background:#C9A84C;color:white;padding:5px 14px;border-radius:6px;font-weight:700;font-size:12px;display:inline-block}
+        .inv-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+        .inv-mblk{background:#f8f8f8;border-radius:8px;padding:10px}
+        .inv-mlbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#999;margin-bottom:3px}
+        .inv-mval{font-size:13px;font-weight:500}
+        .inv-table{width:100%;border-collapse:collapse;margin-bottom:12px}
+        .inv-table th{background:#111;color:white;padding:7px 9px;font-size:10px;text-align:left}
+        .inv-table td{padding:8px 9px;border-bottom:1px solid #eee;font-size:12px}
+        .inv-tot-row{display:flex;justify-content:flex-end;margin-bottom:16px}
+        .inv-tot-box{background:linear-gradient(135deg,#C9A84C,#F0C96B);color:#111;padding:10px 18px;border-radius:10px;text-align:right}
+        .inv-tot-lbl{font-size:11px;font-weight:600}
+        .inv-tot-amt{font-size:20px;font-weight:800;font-family:'Syne',sans-serif}
+        .inv-sigs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px;border-top:1px solid #eee;padding-top:14px}
+        .inv-sig-lbl{font-size:10px;color:#999;text-transform:uppercase;margin-bottom:4px}
+        .inv-sig-name{font-size:12px;font-weight:600;color:#333;margin-bottom:4px}
+        .inv-sig-line{border-bottom:2px solid #C9A84C;height:48px;display:flex;align-items:flex-end}
+
+        /* PROFILE */
+        .prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:880px}
+        .prof-card{background:var(--gris2);border:1px solid rgba(255,255,255,0.06);border-radius:18px;padding:22px}
+        .prof-card.full{grid-column:1/-1}
+        .prof-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+        /* TOAST */
+        .toast-c{position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:7px;max-width:calc(100vw - 28px)}
+        .toast{padding:11px 15px;border-radius:10px;font-size:13px;font-weight:500;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toastIn .3s cubic-bezier(.16,1,.3,1);display:flex;align-items:center;gap:8px}
+        @keyframes toastIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+        .t-ok{background:rgba(76,175,125,0.15);border:1px solid rgba(76,175,125,0.3);color:#7ddba8}
+        .t-err{background:rgba(224,85,85,0.15);border:1px solid rgba(224,85,85,0.3);color:#ff8a8a}
+        .t-info{background:rgba(85,128,224,0.15);border:1px solid rgba(85,128,224,0.3);color:#8aafff}
+
+        .loading{text-align:center;padding:36px;color:var(--texte)}
+        .spinner{width:26px;height:26px;border:3px solid rgba(201,168,76,0.15);border-top-color:var(--or);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 9px}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .empty{text-align:center;padding:44px 20px;color:var(--texte)}
+        .empty-ico{font-size:40px;margin-bottom:9px}
+        .empty h3{font-size:14px;margin-bottom:5px;color:var(--blanc)}
+
+        /* RESPONSIVE */
+        @media(max-width:900px){
+            .sidebar{transform:translateX(-100%)}
+            .sidebar.open{transform:translateX(0)}
+            .main{margin-left:0}
+            .menu-btn{display:block}
+            .top-clock{display:none}
+            .stats-grid{grid-template-columns:1fr 1fr}
+            .frow.three{grid-template-columns:1fr 1fr}
+            .prof-grid{grid-template-columns:1fr}
+            .prof-card.full{grid-column:1}
+            .sigs-grid{grid-template-columns:1fr}
+            .inv-meta{grid-template-columns:1fr}
+            .inv-sigs{grid-template-columns:1fr}
+        }
+        @media(max-width:600px){
+            .page{padding:12px}
+            .form-card{padding:14px}
+            .frow{grid-template-columns:1fr}
+            .frow.three{grid-template-columns:1fr}
+            .stats-grid{grid-template-columns:1fr 1fr;gap:9px}
+            .stat-val{font-size:19px}
+            .btn-grp{flex-direction:column}
+            .btn-grp .btn{width:100%;justify-content:center}
+            .topbar{padding:11px 13px}
+            .sec-hdr{flex-direction:column;align-items:flex-start}
+            table{min-width:480px}
+            .inv{padding:16px}
+            .modal{padding:15px}
+        }
+        @media(max-width:380px){
+            .stats-grid{grid-template-columns:1fr}
+        }
+    </style>
+</head>
+<body>
+<div class="toast-c" id="toastC"></div>
+<div class="sb-overlay" id="sbOverlay" onclick="toggleSB()"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+        <div class="sb-icon">📱</div>
+        <div><div class="sb-name">iPhone <span>Facture</span></div><div class="sb-sub">Gestion boutique</div></div>
+    </div>
+    <nav class="sb-nav">
+        <div class="nav-sec">Principal</div>
+        <a class="nav-item active" onclick="goPage('dashboard')" id="nav-dashboard"><span class="nav-icon">🏠</span>Tableau de bord</a>
+        <a class="nav-item" onclick="goPage('facture-new')" id="nav-facture-new"><span class="nav-icon">➕</span>Nouvelle facture</a>
+        <div class="nav-sec">Gestion</div>
+        <a class="nav-item" onclick="goPage('factures')" id="nav-factures"><span class="nav-icon">📋</span>Mes factures</a>
+        <div class="nav-sec">Compte</div>
+        <a class="nav-item" onclick="goPage('profil')" id="nav-profil"><span class="nav-icon">👤</span>Mon profil</a>
+    </nav>
+    <div class="sb-user">
+        <div class="u-avatar" id="uAvatar">M</div>
+        <div class="u-info"><div class="u-name" id="uName">…</div><div class="u-role">Propriétaire</div></div>
+        <button class="btn-logout" onclick="doLogout()" title="Déconnexion">⏻</button>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+    <div class="topbar">
+        <div class="topbar-l">
+            <button class="menu-btn" onclick="toggleSB()">☰</button>
+            <div class="top-title" id="pageTitle">Tableau de bord</div>
+        </div>
+        <div class="top-clock"><span class="live" id="clock"></span></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">📋 Total factures</div><div class="stat-val or" id="s1">—</div><div class="stat-sub">Depuis le début</div></div>
+            <div class="stat-card"><div class="stat-label">📅 Ce mois</div><div class="stat-val" id="s2">—</div><div class="stat-sub">Factures du mois</div></div>
+            <div class="stat-card"><div class="stat-label">💰 CA Total</div><div class="stat-val or" id="s3">—</div><div class="stat-sub">Francs CFA</div></div>
+            <div class="stat-card"><div class="stat-label">📱 CA Ce mois</div><div class="stat-val" id="s4">—</div><div class="stat-sub">Francs CFA</div></div>
+            <div class="stat-card"><div class="stat-label">👥 Clients</div><div class="stat-val or" id="s5">—</div><div class="stat-sub">Numéros distincts</div></div>
+        </div>
+        <div class="sec-hdr">
+            <div><div class="sec-title">Dernières factures</div><div class="sec-sub">Les 5 plus récentes</div></div>
+            <button class="btn btn-p btn-sm" onclick="goPage('facture-new')">+ Nouvelle</button>
+        </div>
+        <div class="tw">
+            <table><thead><tr><th>N° Facture</th><th>Client</th><th>Téléphone</th><th>Modèle</th><th>Montant</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="recentTbody"><tr><td colspan="7"><div class="loading"><div class="spinner"></div>Chargement…</div></td></tr></tbody></table>
+        </div>
+    </div>
+
+    <!-- NOUVELLE FACTURE -->
+    <div class="page" id="page-facture-new">
+        <div class="sec-hdr">
+            <div><div class="sec-title" id="formTitle">Nouvelle facture</div><div class="sec-sub">Remplissez les informations de vente</div></div>
+        </div>
+        <div class="form-card">
+            <input type="hidden" id="editId">
+
+            <div class="fsub">👤 Informations client</div>
+            <div class="frow">
+                <div class="fgroup"><label class="flabel">Nom <span class="req">*</span></label><input type="text" id="cNom" class="fcontrol" placeholder="Ex: Diallo"></div>
+                <div class="fgroup"><label class="flabel">Prénom <span class="req">*</span></label><input type="text" id="cPrenom" class="fcontrol" placeholder="Ex: Mamadou"></div>
+            </div>
+            <div class="frow one">
+                <div class="fgroup"><label class="flabel">Téléphone <span class="req">*</span></label><input type="tel" id="cTel" class="fcontrol" placeholder="Ex: +221 77 000 00 00"></div>
+            </div>
+
+            <hr class="fdiv">
+            <div class="fsub">📱 Informations produit</div>
+            <div class="frow">
+                <div class="fgroup"><label class="flabel">IMEI <span class="req">*</span></label><input type="text" id="pIMEI" class="fcontrol" placeholder="Ex: 353879234567890" maxlength="20"></div>
+                <div class="fgroup"><label class="flabel">Marque <span class="req">*</span></label><input type="text" id="pMarque" class="fcontrol" value="Apple"></div>
+            </div>
+            <div class="frow">
+                <div class="fgroup"><label class="flabel">Modèle <span class="req">*</span></label>
+                    <select id="pModele" class="fcontrol">
+                        <option value="">Choisir…</option>
+                        <option>iPhone 16 Pro Max</option><option>iPhone 16 Pro</option><option>iPhone 16 Plus</option><option>iPhone 16</option>
+                        <option>iPhone 15 Pro Max</option><option>iPhone 15 Pro</option><option>iPhone 15 Plus</option><option>iPhone 15</option>
+                        <option>iPhone 14 Pro Max</option><option>iPhone 14 Pro</option><option>iPhone 14 Plus</option><option>iPhone 14</option>
+                        <option>iPhone 13 Pro Max</option><option>iPhone 13 Pro</option><option>iPhone 13</option><option>iPhone 13 mini</option>
+                        <option>iPhone SE (3e gén)</option><option value="autre">Autre…</option>
+                    </select>
+                </div>
+                <div class="fgroup" id="modeleManuelWrap" style="display:none"><label class="flabel">Modèle (manuel)</label><input type="text" id="pModeleM" class="fcontrol" placeholder="Saisir le modèle"></div>
+            </div>
+            <div class="frow three">
+                <div class="fgroup"><label class="flabel">Prix unitaire (FCFA) <span class="req">*</span></label><input type="number" id="pPrix" class="fcontrol" placeholder="Ex: 850000" min="0" oninput="calcTotal()"></div>
+                <div class="fgroup"><label class="flabel">Quantité <span class="req">*</span></label><input type="number" id="pQte" class="fcontrol" value="1" min="1" oninput="calcTotal()"></div>
+                <div class="fgroup"><label class="flabel">Couleur / Stockage</label><input type="text" id="pCouleur" class="fcontrol" placeholder="Ex: 256Go Noir"></div>
+            </div>
+
+            <hr class="fdiv">
+            <div class="fsub">🛡️ Garantie</div>
+            <div class="frow three">
+                <div class="fgroup"><label class="flabel">Durée de garantie</label>
+                    <select id="gDuree" class="fcontrol">
+                        <option value="">Aucune garantie</option>
+                        <option value="1 mois">1 mois</option><option value="3 mois">3 mois</option>
+                        <option value="6 mois">6 mois</option><option value="1 an">1 an</option>
+                        <option value="2 ans">2 ans</option><option value="autre">Autre…</option>
+                    </select>
+                </div>
+                <div class="fgroup" id="gAutreWrap" style="display:none"><label class="flabel">Durée personnalisée</label><input type="text" id="gAutre" class="fcontrol" placeholder="Ex: 18 mois"></div>
+                <div class="fgroup"><label class="flabel">Conditions de garantie</label><input type="text" id="gCond" class="fcontrol" placeholder="Ex: Défaut fabricant uniquement"></div>
+            </div>
+
+            <hr class="fdiv">
+            <div class="frow one">
+                <div class="fgroup"><label class="flabel">Notes / Remarques</label><textarea id="pNotes" class="fcontrol" placeholder="Informations supplémentaires…"></textarea></div>
+            </div>
+
+            <div class="total-box">
+                <div class="total-lbl">💰 Montant total</div>
+                <div class="total-amt" id="totalAmt">0 FCFA</div>
+            </div>
+
+            <hr class="fdiv">
+            <div class="fsub">✍️ Signatures</div>
+            <p style="font-size:12px;color:var(--texte);margin-bottom:13px">Le vendeur signe en premier, puis passe l'appareil au client pour sa signature.</p>
+            <div class="sigs-grid">
+                <div class="sig-blk">
+                    <div class="sig-top"><span>Signature du vendeur</span><span class="role-badge role-v">Vendeur</span></div>
+                    <div class="sig-wrap"><canvas id="sigV"></canvas><div class="sig-hint" id="hintV">✍️ Signez ici</div></div>
+                    <div class="sig-acts"><button class="btn btn-g btn-sm" onclick="clrSig('v')">🗑 Effacer</button></div>
+                </div>
+                <div class="sig-blk">
+                    <div class="sig-top"><span>Signature du client</span><span class="role-badge role-c">Client</span></div>
+                    <div class="sig-wrap"><canvas id="sigC"></canvas><div class="sig-hint" id="hintC">✍️ Signez ici</div></div>
+                    <div class="sig-acts"><button class="btn btn-g btn-sm" onclick="clrSig('c')">🗑 Effacer</button></div>
+                </div>
+            </div>
+
+            <hr class="fdiv">
+            <div class="btn-grp">
+                <button class="btn btn-p" id="btnSave" onclick="saveFacture()">💾 Enregistrer la facture</button>
+                <button class="btn btn-g" onclick="resetForm()">🔄 Réinitialiser</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LISTE FACTURES -->
+    <div class="page" id="page-factures">
+        <div class="sec-hdr">
+            <div><div class="sec-title">Mes factures</div><div class="sec-sub" id="fCount">—</div></div>
+            <button class="btn btn-p btn-sm" onclick="goPage('facture-new')">+ Nouvelle</button>
+        </div>
+        <div class="search-bar">
+            <div class="sw"><span class="s-icon">🔍</span><input type="text" class="s-input" id="searchIn" placeholder="N° facture, téléphone, nom client, IMEI…" oninput="debounceSrch()"></div>
+            <button class="btn btn-g btn-sm" onclick="loadFactures()">↻</button>
+        </div>
+        <div class="tw">
+            <table><thead><tr><th>N° Facture</th><th>Client</th><th>Téléphone</th><th>Modèle</th><th>Garantie</th><th>Montant</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="fBody"><tr><td colspan="8"><div class="loading"><div class="spinner"></div>Chargement…</div></td></tr></tbody></table>
+        </div>
+        <div class="pagination" id="pgn"></div>
+    </div>
+
+    <!-- PROFIL -->
+    <div class="page" id="page-profil">
+        <div class="sec-hdr"><div><div class="sec-title">Mon profil</div><div class="sec-sub">Gérez vos coordonnées et paramètres</div></div></div>
+        <div class="prof-grid">
+            <div class="prof-card full">
+                <div class="prof-title">🏪 Informations boutique & propriétaire</div>
+                <div class="frow">
+                    <div class="fgroup"><label class="flabel">Nom de la boutique</label><input type="text" id="pNomB" class="fcontrol"></div>
+                    <div class="fgroup"><label class="flabel">Nom du propriétaire</label><input type="text" id="pNomP" class="fcontrol"></div>
+                </div>
+                <div class="frow">
+                    <div class="fgroup"><label class="flabel">Prénom</label><input type="text" id="pPrenP" class="fcontrol"></div>
+                    <div class="fgroup"><label class="flabel">Email</label><input type="email" id="pEmail" class="fcontrol"></div>
+                </div>
+                <div class="frow">
+                    <div class="fgroup"><label class="flabel">Téléphone boutique</label><input type="tel" id="pTel" class="fcontrol"></div>
+                    <div class="fgroup"><label class="flabel">Adresse</label><input type="text" id="pAdr" class="fcontrol"></div>
+                </div>
+                <button class="btn btn-p" onclick="saveProfil()">💾 Sauvegarder le profil</button>
+            </div>
+
+            <div class="prof-card full">
+                <div class="prof-title">🔒 Modifier identifiants de connexion</div>
+                <div class="frow">
+                    <div class="fgroup"><label class="flabel">Nom d'utilisateur actuel</label><input type="text" id="pCurUser" class="fcontrol" readonly style="opacity:.6;cursor:not-allowed"></div>
+                    <div class="fgroup"><label class="flabel">Nouveau nom d'utilisateur</label><input type="text" id="pNewUser" class="fcontrol" placeholder="Laisser vide pour ne pas changer"></div>
+                </div>
+                <hr class="fdiv">
+                <div class="frow three">
+                    <div class="fgroup"><label class="flabel">Ancien mot de passe <span class="req">*</span></label><input type="password" id="pOldPwd" class="fcontrol" placeholder="••••••••"></div>
+                    <div class="fgroup"><label class="flabel">Nouveau mot de passe</label><input type="password" id="pNewPwd" class="fcontrol" placeholder="Laisser vide pour ne pas changer"></div>
+                    <div class="fgroup"><label class="flabel">Confirmer mot de passe</label><input type="password" id="pConfPwd" class="fcontrol" placeholder="••••••••"></div>
+                </div>
+                <p style="font-size:12px;color:var(--texte);margin-bottom:11px">L'ancien mot de passe est requis pour confirmer toute modification.</p>
+                <button class="btn btn-g" onclick="changeCreds()">🔑 Mettre à jour les identifiants</button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- MODALS -->
+<div class="mo" id="moDetail">
+    <div class="modal modal-wide">
+        <div class="mo-hdr"><div class="mo-title" id="moDetailTitle">Détails</div><button class="mo-x" onclick="closeMo('moDetail')">×</button></div>
+        <div id="moDetailBody"></div>
+    </div>
+</div>
+<div class="mo" id="moPreview">
+    <div class="modal modal-wide">
+        <div class="mo-hdr"><div class="mo-title">Aperçu facture</div><button class="mo-x" onclick="closeMo('moPreview')">×</button></div>
+        <div id="moPreviewBody"></div>
+        <div class="btn-grp" style="margin-top:14px">
+            <button class="btn btn-p" onclick="exportPDF()">📄 Exporter PDF</button>
+            <button class="btn btn-s" onclick="printInv()">🖨️ Imprimer</button>
+            <button class="btn btn-g" onclick="closeMo('moPreview')">Fermer</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const API={auth:'php/auth.php',f:'php/factures.php',p:'php/profil.php'};
+let user=null,curPage=1,srchTimer=null,sigV=null,sigC=null,previewData=null;
+
+// INIT
+document.addEventListener('DOMContentLoaded',async()=>{
+    startClock();
+    await checkSession();
+    initSigs();
+    loadStats();
+    loadRecent();
+    document.getElementById('pModele').addEventListener('change',function(){
+        document.getElementById('modeleManuelWrap').style.display=this.value==='autre'?'block':'none';
+    });
+    document.getElementById('gDuree').addEventListener('change',function(){
+        document.getElementById('gAutreWrap').style.display=this.value==='autre'?'block':'none';
+    });
+});
+
+// CLOCK
+function startClock(){
+    const u=()=>{
+        const n=new Date();
+        document.getElementById('clock').textContent=
+            n.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' — '+n.toLocaleTimeString('fr-FR');
+    };
+    u();setInterval(u,1000);
+}
+
+// SESSION
+async function checkSession(){
+    try{
+        const r=await fetch(`${API.auth}?action=check`);
+        const d=await r.json();
+        if(!d.logged){location.href='index.html';return;}
+        user=d.user;updateUI();
+    }catch(e){location.href='index.html';}
+}
+function updateUI(){
+    if(!user)return;
+    const i=((user.prenom_proprietaire||'')[0]||'')+((user.nom_proprietaire||'')[0]||'');
+    document.getElementById('uAvatar').textContent=i.toUpperCase()||'U';
+    document.getElementById('uName').textContent=user.nom_boutique||user.username;
+}
+async function doLogout(){await fetch(`${API.auth}?action=logout`);location.href='index.html';}
+
+// SIDEBAR
+function toggleSB(){
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sbOverlay').classList.toggle('open');
+}
+
+// NAVIGATION
+const titles={'dashboard':'Tableau de bord','facture-new':'Nouvelle facture','factures':'Mes factures','profil':'Mon profil'};
+function goPage(name){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.getElementById(`page-${name}`).classList.add('active');
+    const nav=document.getElementById(`nav-${name}`);
+    if(nav)nav.classList.add('active');
+    document.getElementById('pageTitle').textContent=titles[name]||name;
+    if(name==='factures')loadFactures();
+    if(name==='profil')loadProfil();
+    if(name==='dashboard'){loadStats();loadRecent();}
+    if(name==='facture-new'&&!document.getElementById('editId').value){
+        resetForm();document.getElementById('formTitle').textContent='Nouvelle facture';
+    }
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sbOverlay').classList.remove('open');
+    window.scrollTo(0,0);
+}
+
+// STATS
+async function loadStats(){
+    try{
+        const r=await fetch(`${API.f}?action=stats`);
+        const d=await r.json();
+        if(d.success){
+            document.getElementById('s1').textContent=d.stats.total_factures;
+            document.getElementById('s2').textContent=d.stats.factures_mois;
+            document.getElementById('s3').textContent=fmtMoney(d.stats.chiffre_affaires);
+            document.getElementById('s4').textContent=fmtMoney(d.stats.ca_mois);
+            document.getElementById('s5').textContent=d.stats.total_clients;
+        }
+    }catch(e){}
+}
+
+// RECENT
+async function loadRecent(){
+    const tb=document.getElementById('recentTbody');
+    try{
+        const r=await fetch(`${API.f}?action=list&page=1`);
+        const d=await r.json();
+        if(d.success&&d.factures.length){
+            tb.innerHTML=d.factures.slice(0,5).map(f=>`<tr>
+                <td><span class="badge b-or">${f.numero_facture}</span></td>
+                <td>${f.client_prenom} ${f.client_nom}</td>
+                <td>${f.client_telephone}</td>
+                <td>${f.marque} ${f.modele}</td>
+                <td style="color:var(--or);font-weight:600">${fmtMoney(f.montant_total)} F</td>
+                <td>${fmtDate(f.date_creation)}</td>
+                <td><div style="display:flex;gap:5px">
+                    <button class="btn btn-g btn-sm" onclick="voirF(${f.id})">👁</button>
+                    <button class="btn btn-p btn-sm" onclick="prevF(${f.id})">PDF</button>
+                </div></td></tr>`).join('');
+        }else{
+            tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="empty-ico">📋</div><h3>Aucune facture</h3><p>Créez votre première facture !</p></div></td></tr>`;
+        }
+    }catch(e){tb.innerHTML=`<tr><td colspan="7" style="text-align:center;color:var(--rouge);padding:18px">Erreur</td></tr>`;}
+}
+
+// LISTE
+async function loadFactures(page=1){
+    curPage=page;
+    const srch=document.getElementById('searchIn')?.value||'';
+    const tb=document.getElementById('fBody');
+    tb.innerHTML=`<tr><td colspan="8"><div class="loading"><div class="spinner"></div>Chargement…</div></td></tr>`;
+    try{
+        const r=await fetch(`${API.f}?action=list&page=${page}&search=${encodeURIComponent(srch)}`);
+        const d=await r.json();
+        if(d.success){
+            document.getElementById('fCount').textContent=`${d.total} facture(s)`;
+            if(!d.factures.length){
+                tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-ico">🔍</div><h3>Aucun résultat</h3></div></td></tr>`;
+            }else{
+                tb.innerHTML=d.factures.map(f=>`<tr>
+                    <td><span class="badge b-or">${f.numero_facture}</span></td>
+                    <td>${f.client_prenom} ${f.client_nom}</td>
+                    <td>${f.client_telephone}</td>
+                    <td>${f.marque} ${f.modele}</td>
+                    <td><span class="badge b-gr">${f.garantie_duree||'Aucune'}</span></td>
+                    <td style="color:var(--or);font-weight:600">${fmtMoney(f.montant_total)} F</td>
+                    <td>${fmtDate(f.date_creation)}</td>
+                    <td><div style="display:flex;gap:4px">
+                        <button class="btn btn-g btn-sm" onclick="voirF(${f.id})" title="Voir">👁</button>
+                        <button class="btn btn-p btn-sm" onclick="prevF(${f.id})" title="PDF">📄</button>
+                        <button class="btn btn-g btn-sm" onclick="editF(${f.id})" title="Modifier">✏️</button>
+                        <button class="btn btn-d btn-sm" onclick="delF(${f.id},'${f.numero_facture}')" title="Supprimer">🗑</button>
+                    </div></td></tr>`).join('');
+            }
+            renderPgn(d.pages,page);
+        }
+    }catch(e){tb.innerHTML=`<tr><td colspan="8" style="text-align:center;color:var(--rouge);padding:18px">Erreur</td></tr>`;}
+}
+function renderPgn(tot,cur){
+    const c=document.getElementById('pgn');
+    if(tot<=1){c.innerHTML='';return;}
+    let h='';
+    if(cur>1)h+=`<button class="pg-btn" onclick="loadFactures(${cur-1})">‹</button>`;
+    for(let i=1;i<=tot;i++)h+=`<button class="pg-btn${i===cur?' active':''}" onclick="loadFactures(${i})">${i}</button>`;
+    if(cur<tot)h+=`<button class="pg-btn" onclick="loadFactures(${cur+1})">›</button>`;
+    c.innerHTML=h;
+}
+function debounceSrch(){clearTimeout(srchTimer);srchTimer=setTimeout(()=>loadFactures(1),400);}
+
+// SIGNATURES
+function initSigs(){
+    const mk=(id,hint,color)=>{
+        const canvas=document.getElementById(id);
+        // Forcer une taille fixe pour que le canvas soit valide
+        canvas.width=500;
+        canvas.height=130;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        const pad=new SignaturePad(canvas,{backgroundColor:'#ffffff',penColor:color,minWidth:2,maxWidth:4});
+        pad.addEventListener('beginStroke',()=>{document.getElementById(hint).style.display='none';});
+        return pad;
+    };
+    sigV=mk('sigV','hintV','#000000');
+    sigC=mk('sigC','hintC','#000000');
+    window.addEventListener('resize',()=>{
+        ['sigV','sigC'].forEach((id,i)=>{
+            const c=document.getElementById(id);
+            const pad=i===0?sigV:sigC;
+            const data=pad.toData();
+            const r=Math.max(window.devicePixelRatio||1,1);
+            c.width=c.offsetWidth*r;c.height=c.offsetHeight*r;
+            c.getContext('2d').scale(r,r);
+            pad.fromData(data);
+        });
+    });
+}
+function clrSig(who){
+    if(who==='v'){sigV.clear();document.getElementById('hintV').style.display='block';}
+    else{sigC.clear();document.getElementById('hintC').style.display='block';}
+}
+
+// FORMULAIRE
+function calcTotal(){
+    const p=parseFloat(document.getElementById('pPrix').value)||0;
+    const q=parseInt(document.getElementById('pQte').value)||0;
+    document.getElementById('totalAmt').textContent=fmtMoney(p*q)+' FCFA';
+}
+function getGar(){
+    const v=document.getElementById('gDuree').value;
+    return v==='autre'?document.getElementById('gAutre').value:v;
+}
+function resetForm(){
+    ['cNom','cPrenom','cTel','pIMEI','pCouleur','pNotes','gCond','gAutre','pModeleM'].forEach(id=>{
+        const el=document.getElementById(id);if(el)el.value='';
+    });
+    document.getElementById('pMarque').value='Apple';
+    document.getElementById('pModele').value='';
+    document.getElementById('pPrix').value='';
+    document.getElementById('pQte').value='1';
+    document.getElementById('gDuree').value='';
+    document.getElementById('editId').value='';
+    document.getElementById('modeleManuelWrap').style.display='none';
+    document.getElementById('gAutreWrap').style.display='none';
+    calcTotal();clrSig('v');clrSig('c');
+    document.getElementById('btnSave').textContent='💾 Enregistrer la facture';
+}
+
+async function saveFacture(){
+    const editId=document.getElementById('editId').value;
+    const btn=document.getElementById('btnSave');
+    let modele=document.getElementById('pModele').value;
+    if(modele==='autre')modele=document.getElementById('pModeleM').value;
+    const fields={
+        client_nom:document.getElementById('cNom').value.trim(),
+        client_prenom:document.getElementById('cPrenom').value.trim(),
+        client_telephone:document.getElementById('cTel').value.trim(),
+        imei:document.getElementById('pIMEI').value.trim(),
+        marque:document.getElementById('pMarque').value.trim(),
+        modele,
+        couleur:document.getElementById('pCouleur').value.trim(),
+        prix_unitaire:document.getElementById('pPrix').value,
+        quantite:document.getElementById('pQte').value,
+        garantie_duree:getGar(),
+        garantie_conditions:document.getElementById('gCond').value.trim(),
+        notes:document.getElementById('pNotes').value.trim(),
+        signature_vendeur:sigV&&!sigV.isEmpty()?sigV.toDataURL():'',
+        signature_client:sigC&&!sigC.isEmpty()?sigC.toDataURL():'',
+    };
+    const req=['client_nom','client_prenom','client_telephone','imei','marque','modele','prix_unitaire'];
+    for(const f of req){if(!fields[f]){toast('err',`Champ requis : ${f.replace(/_/g,' ')}`);return;}}
+    btn.disabled=true;btn.textContent='⏳ Enregistrement…';
+    try{
+        const fd=new FormData();
+        fd.append('action',editId?'update':'create');
+        if(editId)fd.append('id',editId);
+        Object.entries(fields).forEach(([k,v])=>fd.append(k,v));
+        const r=await fetch(API.f,{method:'POST',body:fd});
+        const d=await r.json();
+        if(d.success){
+            toast('ok',d.message);resetForm();
+            if(!editId&&d.facture){previewData=d.facture;setTimeout(()=>{if(confirm('Facture créée ! Voir l\'aperçu PDF ?'))openPreview(d.facture);},300);}
+            goPage('factures');
+        }else toast('err',d.message);
+    }catch(e){toast('err','Erreur réseau');}
+    finally{btn.disabled=false;btn.textContent=editId?'✏️ Mettre à jour':'💾 Enregistrer la facture';}
+}
+
+// VOIR / EDIT / DELETE
+async function voirF(id){
+    document.getElementById('moDetailTitle').textContent='…';
+    document.getElementById('moDetailBody').innerHTML='<div class="loading"><div class="spinner"></div></div>';
+    document.getElementById('moDetail').classList.add('open');
+    const r=await fetch(`${API.f}?action=get&id=${id}`);
+    const d=await r.json();if(!d.success)return;
+    const f=d.facture;
+    document.getElementById('moDetailTitle').textContent=f.numero_facture;
+    document.getElementById('moDetailBody').innerHTML=`
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+            <div><div style="font-size:10px;color:var(--texte);margin-bottom:3px">CLIENT</div><div style="font-weight:600">${f.client_prenom} ${f.client_nom}</div><div style="color:var(--texte);font-size:12px">${f.client_telephone}</div></div>
+            <div><div style="font-size:10px;color:var(--texte);margin-bottom:3px">DATE</div><div style="font-weight:600">${fmtDate(f.date_creation,true)}</div></div>
+            <div><div style="font-size:10px;color:var(--texte);margin-bottom:3px">PRODUIT</div><div style="font-weight:600">${f.marque} ${f.modele}</div><div style="color:var(--texte);font-size:11px">IMEI: ${f.imei}</div>${f.couleur?`<div style="color:var(--texte);font-size:11px">${f.couleur}</div>`:''}</div>
+            <div><div style="font-size:10px;color:var(--texte);margin-bottom:3px">MONTANT</div><div style="font-weight:700;color:var(--or);font-size:17px">${fmtMoney(f.montant_total)} FCFA</div><div style="color:var(--texte);font-size:11px">${f.quantite} × ${fmtMoney(f.prix_unitaire)}</div></div>
+            ${f.garantie_duree?`<div><div style="font-size:10px;color:var(--texte);margin-bottom:3px">GARANTIE</div><div style="font-weight:600">${f.garantie_duree}</div>${f.garantie_conditions?`<div style="color:var(--texte);font-size:11px">${f.garantie_conditions}</div>`:''}</div>`:''}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            ${f.signature_vendeur?`<div><div style="font-size:10px;color:var(--texte);margin-bottom:4px">SIGNATURE VENDEUR</div><img src="${f.signature_vendeur}" style="max-height:55px;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid rgba(255,255,255,0.08)"></div>`:''}
+            ${f.signature_client?`<div><div style="font-size:10px;color:var(--texte);margin-bottom:4px">SIGNATURE CLIENT</div><img src="${f.signature_client}" style="max-height:55px;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid rgba(255,255,255,0.08)"></div>`:''}
+        </div>
+        <div class="btn-grp" style="margin-top:14px">
+            <button class="btn btn-p btn-sm" onclick="closeMo('moDetail');prevF(${f.id})">📄 PDF</button>
+            <button class="btn btn-g btn-sm" onclick="closeMo('moDetail');editF(${f.id})">✏️ Modifier</button>
+        </div>`;
+}
+
+async function editF(id){
+    const r=await fetch(`${API.f}?action=get&id=${id}`);
+    const d=await r.json();if(!d.success)return;
+    const f=d.facture;
+    goPage('facture-new');
+    document.getElementById('formTitle').textContent='Modifier la facture';
+    document.getElementById('editId').value=f.id;
+    document.getElementById('cNom').value=f.client_nom;
+    document.getElementById('cPrenom').value=f.client_prenom;
+    document.getElementById('cTel').value=f.client_telephone;
+    document.getElementById('pIMEI').value=f.imei;
+    document.getElementById('pMarque').value=f.marque;
+    document.getElementById('pPrix').value=f.prix_unitaire;
+    document.getElementById('pQte').value=f.quantite;
+    document.getElementById('pCouleur').value=f.couleur||'';
+    document.getElementById('pNotes').value=f.notes||'';
+    document.getElementById('gCond').value=f.garantie_conditions||'';
+    const mSel=document.getElementById('pModele');
+    let mFound=false;
+    for(let o of mSel.options){if(o.value===f.modele){mSel.value=f.modele;mFound=true;break;}}
+    if(!mFound){mSel.value='autre';document.getElementById('modeleManuelWrap').style.display='block';document.getElementById('pModeleM').value=f.modele;}
+    const gSel=document.getElementById('gDuree');
+    let gFound=false;
+    for(let o of gSel.options){if(o.value===f.garantie_duree){gSel.value=f.garantie_duree;gFound=true;break;}}
+    if(!gFound&&f.garantie_duree){gSel.value='autre';document.getElementById('gAutreWrap').style.display='block';document.getElementById('gAutre').value=f.garantie_duree;}
+    if(sigV&&f.signature_vendeur){sigV.fromDataURL(f.signature_vendeur);document.getElementById('hintV').style.display='none';}
+    if(sigC&&f.signature_client){sigC.fromDataURL(f.signature_client);document.getElementById('hintC').style.display='none';}
+    calcTotal();
+    document.getElementById('btnSave').textContent='✏️ Mettre à jour';
+}
+
+async function delF(id,num){
+    if(!confirm(`Supprimer la facture ${num} ?`))return;
+    const fd=new FormData();fd.append('action','delete');fd.append('id',id);
+    const r=await fetch(API.f,{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.success){toast('ok','Facture supprimée');loadFactures(curPage);loadStats();}
+    else toast('err',d.message);
+}
+
+// APERÇU / PDF / PRINT
+async function prevF(id){
+    const r=await fetch(`${API.f}?action=get&id=${id}`);
+    const d=await r.json();
+    if(!d.success){toast('err',d.message);return;}
+    openPreview(d.facture);
+}
+function openPreview(f){
+    previewData=f;
+    document.getElementById('moPreviewBody').innerHTML=buildInv(f);
+    document.getElementById('moPreview').classList.add('open');
+}
+function buildInv(f){
+    return`<div class="inv" id="invPrint">
+        <div class="inv-hdr">
+            <div><div class="inv-brand">${f.nom_boutique||'iPhone Store'}</div><div class="inv-sub">${f.boutique_adresse||''} · ${f.boutique_tel||''}</div></div>
+            <div style="text-align:right"><div class="inv-badge">FACTURE</div><div style="font-size:11px;color:#888;margin-top:4px">N° ${f.numero_facture}<br>${fmtDate(f.date_creation,true)}</div></div>
+        </div>
+        <div class="inv-meta">
+            <div class="inv-mblk"><div class="inv-mlbl">Vendu à</div><div class="inv-mval">${f.client_prenom} ${f.client_nom}</div><div style="font-size:11px;color:#888;margin-top:2px">📞 ${f.client_telephone}</div></div>
+            <div class="inv-mblk"><div class="inv-mlbl">Date & heure</div><div class="inv-mval">${fmtDate(f.date_creation,true)}</div>${f.garantie_duree?`<div style="font-size:11px;color:#C9A84C;margin-top:2px">🛡️ Garantie : ${f.garantie_duree}</div>`:''}</div>
+        </div>
+        <table class="inv-table">
+            <thead><tr><th>Description</th><th>IMEI</th><th>Qté</th><th>Prix unit.</th><th>Total</th></tr></thead>
+            <tbody><tr>
+                <td><strong>${f.marque} ${f.modele}</strong>${f.couleur?`<br><span style="font-size:11px;color:#888">${f.couleur}</span>`:''}</td>
+                <td style="font-size:11px;color:#888">${f.imei}</td><td>${f.quantite}</td>
+                <td>${fmtMoney(f.prix_unitaire)} FCFA</td><td><strong>${fmtMoney(f.montant_total)} FCFA</strong></td>
+            </tr></tbody>
+        </table>
+        ${f.garantie_duree?`<div style="background:#fff8e6;border:1px solid #C9A84C40;border-radius:8px;padding:9px 13px;margin-bottom:12px;font-size:12px"><strong style="color:#C9A84C">🛡️ Garantie : ${f.garantie_duree}</strong>${f.garantie_conditions?' — '+f.garantie_conditions:''}</div>`:''}
+        ${f.notes?`<div style="background:#f8f8f8;border-radius:8px;padding:9px 13px;font-size:12px;color:#666;margin-bottom:12px">📝 ${f.notes}</div>`:''}
+        <div class="inv-tot-row"><div class="inv-tot-box"><div class="inv-tot-lbl">MONTANT TOTAL</div><div class="inv-tot-amt">${fmtMoney(f.montant_total)} FCFA</div></div></div>
+        <div class="inv-sigs">
+            <div class="inv-sig-box"><div class="inv-sig-lbl">Signature du vendeur</div><div class="inv-sig-name">${f.nom_proprietaire||''} ${f.prenom_proprietaire||''}</div><div class="inv-sig-line">${f.signature_vendeur?`<img src="${f.signature_vendeur}" style="max-height:48px">`:''}</div></div>
+            <div class="inv-sig-box"><div class="inv-sig-lbl">Signature du client</div><div class="inv-sig-name">${f.client_prenom} ${f.client_nom}</div><div class="inv-sig-line">${f.signature_client?`<img src="${f.signature_client}" style="max-height:48px">`:''}</div></div>
+        </div>
+        <div style="text-align:center;margin-top:14px;font-size:10px;color:#bbb;border-top:1px solid #eee;padding-top:10px">Merci pour votre confiance · iPhone Facture Pro</div>
+    </div>`;
+}
+
+function exportPDF(){
+    if(!previewData)return;
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const f=previewData;
+    doc.setFillColor(201,168,76);doc.rect(0,0,210,17,'F');
+    doc.setTextColor(10,10,15);doc.setFontSize(12);doc.setFont('helvetica','bold');
+    doc.text(f.nom_boutique||'iPhone Store',14,11);
+    doc.setTextColor(255,255,255);doc.setFontSize(8);doc.text('FACTURE DE VENTE',196,11,{align:'right'});
+    doc.setFillColor(245,244,240);doc.roundedRect(130,23,66,21,2,2,'F');
+    doc.setTextColor(150,150,150);doc.setFontSize(7);doc.setFont('helvetica','normal');
+    doc.text('Numéro de facture',163,30,{align:'center'});
+    doc.setFontSize(10);doc.setTextColor(201,168,76);doc.setFont('helvetica','bold');
+    doc.text(f.numero_facture,163,37,{align:'center'});
+    doc.setTextColor(100,100,100);doc.setFontSize(7);doc.setFont('helvetica','normal');
+    doc.text(f.boutique_adresse||'',14,26);doc.text(f.boutique_tel||'',14,31);doc.text(fmtDate(f.date_creation,true),14,36);
+    doc.setFillColor(245,244,240);doc.roundedRect(14,52,85,23,2,2,'F');
+    doc.setFontSize(7);doc.setTextColor(150,150,150);doc.text('CLIENT',18,59);
+    doc.setFontSize(10);doc.setTextColor(30,30,30);doc.setFont('helvetica','bold');
+    doc.text(`${f.client_prenom} ${f.client_nom}`,18,66);
+    doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(100,100,100);
+    doc.text(`Tél : ${f.client_telephone}`,18,72);
+    const tY=85;
+    doc.setFillColor(30,30,38);doc.rect(14,tY,182,9,'F');
+    doc.setTextColor(255,255,255);doc.setFontSize(7);doc.setFont('helvetica','bold');
+    ['Description','IMEI','Qté','Prix unit.','Total'].forEach((h,i)=>{doc.text(h,[15,80,118,134,167][i],tY+6);});
+    doc.setFillColor(252,252,252);doc.rect(14,tY+9,182,13,'F');
+    doc.setTextColor(30,30,30);doc.setFont('helvetica','bold');doc.setFontSize(8);
+    doc.text(`${f.marque} ${f.modele}${f.couleur?' — '+f.couleur:''}`,15,tY+17);
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(100,100,100);
+    doc.text(f.imei,80,tY+17);doc.setTextColor(30,30,30);
+    doc.text(String(f.quantite),120,tY+17);doc.text(`${fmtMoney(f.prix_unitaire)} F`,134,tY+17);
+    doc.setFont('helvetica','bold');doc.text(`${fmtMoney(f.montant_total)} F`,167,tY+17);
+    let nY=tY+27;
+    if(f.garantie_duree){
+        doc.setFillColor(255,248,230);doc.roundedRect(14,nY,182,11,2,2,'F');
+        doc.setFontSize(8);doc.setTextColor(201,168,76);doc.setFont('helvetica','bold');
+        doc.text(`Garantie : ${f.garantie_duree}`,18,nY+7);
+        if(f.garantie_conditions){doc.setFont('helvetica','normal');doc.setTextColor(100,100,100);doc.text(` — ${f.garantie_conditions}`,50,nY+7);}
+        nY+=16;
+    }
+    doc.setFillColor(201,168,76);doc.roundedRect(130,nY,66,17,2,2,'F');
+    doc.setTextColor(10,10,15);doc.setFontSize(7);doc.setFont('helvetica','normal');
+    doc.text('MONTANT TOTAL',163,nY+6,{align:'center'});
+    doc.setFontSize(11);doc.setFont('helvetica','bold');
+    doc.text(`${fmtMoney(f.montant_total)} FCFA`,163,nY+13,{align:'center'});
+    nY+=22;
+    if(f.notes){doc.setFillColor(245,244,240);doc.roundedRect(14,nY,182,10,2,2,'F');doc.setFontSize(7);doc.setTextColor(100,100,100);doc.setFont('helvetica','normal');doc.text(`Note : ${f.notes}`,18,nY+6);nY+=15;}
+    const sY=nY+4;
+    doc.setFontSize(7);doc.setTextColor(150,150,150);
+    doc.text('Signature vendeur',14,sY);doc.text('Signature client',110,sY);
+    doc.setFontSize(8);doc.setTextColor(30,30,30);doc.setFont('helvetica','bold');
+    doc.text(`${f.nom_proprietaire||''} ${f.prenom_proprietaire||''}`,14,sY+6);
+    doc.text(`${f.client_prenom} ${f.client_nom}`,110,sY+6);
+    if(f.signature_vendeur){try{doc.addImage(f.signature_vendeur,'PNG',14,sY+8,55,17);}catch(e){}}
+    if(f.signature_client){try{doc.addImage(f.signature_client,'PNG',110,sY+8,55,17);}catch(e){}}
+    doc.setDrawColor(200,200,200);doc.line(14,sY+27,70,sY+27);doc.line(110,sY+27,166,sY+27);
+    doc.setFillColor(201,168,76);doc.rect(0,285,210,12,'F');
+    doc.setTextColor(10,10,15);doc.setFontSize(7);doc.setFont('helvetica','normal');
+    doc.text('Merci pour votre confiance · iPhone Facture Pro',105,293,{align:'center'});
+    doc.save(`Facture_${f.numero_facture}.pdf`);
+    toast('ok','PDF exporté !');
+}
+
+function printInv(){
+    const c=document.getElementById('invPrint')?.outerHTML;if(!c)return;
+    const w=window.open('','_blank');
+    w.document.write(`<!DOCTYPE html><html><head>
+        <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+        <style>body{font-family:'DM Sans',sans-serif;margin:0;padding:16px;background:#fff}
+        .inv{max-width:700px;margin:0 auto}.inv-brand{font-size:18px;font-weight:800;color:#C9A84C;font-family:'Syne',sans-serif}
+        .inv-badge{background:#C9A84C;color:white;padding:5px 13px;border-radius:6px;font-weight:700;font-size:12px;display:inline-block}
+        .inv-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+        .inv-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+        .inv-mblk{background:#f8f8f8;border-radius:8px;padding:10px}.inv-mlbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#999;margin-bottom:3px}.inv-mval{font-size:13px;font-weight:500}
+        table{width:100%;border-collapse:collapse}th{background:#111;color:white;padding:7px 9px;font-size:10px;text-align:left}td{padding:8px 9px;border-bottom:1px solid #eee;font-size:12px}
+        .inv-tot-row{display:flex;justify-content:flex-end;margin-bottom:14px}.inv-tot-box{background:linear-gradient(135deg,#C9A84C,#F0C96B);color:#111;padding:10px 17px;border-radius:10px;text-align:right}.inv-tot-lbl{font-size:10px;font-weight:600}.inv-tot-amt{font-size:19px;font-weight:800}
+        .inv-sigs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:13px;border-top:1px solid #eee;padding-top:13px}.inv-sig-lbl{font-size:10px;color:#999;text-transform:uppercase;margin-bottom:4px}.inv-sig-name{font-size:12px;font-weight:600;color:#333;margin-bottom:3px}.inv-sig-line{border-bottom:2px solid #C9A84C;height:46px;display:flex;align-items:flex-end}
+        @media print{@page{margin:8mm}}</style></head><body>${c}</body></html>`);
+    w.document.close();setTimeout(()=>{w.focus();w.print();},600);
+}
+
+// PROFIL
+async function loadProfil(){
+    const r=await fetch(`${API.p}?action=get`);
+    const d=await r.json();if(!d.success)return;
+    const u=d.user;
+    document.getElementById('pNomB').value=u.nom_boutique||'';
+    document.getElementById('pNomP').value=u.nom_proprietaire||'';
+    document.getElementById('pPrenP').value=u.prenom_proprietaire||'';
+    document.getElementById('pEmail').value=u.email||'';
+    document.getElementById('pTel').value=u.telephone||'';
+    document.getElementById('pAdr').value=u.adresse||'';
+    document.getElementById('pCurUser').value=u.username||'';
+}
+async function saveProfil(){
+    const fd=new FormData();
+    fd.append('action','update');
+    fd.append('nom_boutique',document.getElementById('pNomB').value);
+    fd.append('nom_proprietaire',document.getElementById('pNomP').value);
+    fd.append('prenom_proprietaire',document.getElementById('pPrenP').value);
+    fd.append('email',document.getElementById('pEmail').value);
+    fd.append('telephone',document.getElementById('pTel').value);
+    fd.append('adresse',document.getElementById('pAdr').value);
+    const r=await fetch(API.p,{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.success){toast('ok',d.message);checkSession();}else toast('err',d.message);
+}
+async function changeCreds(){
+    const newU=document.getElementById('pNewUser').value.trim();
+    const oldP=document.getElementById('pOldPwd').value;
+    const newP=document.getElementById('pNewPwd').value;
+    const conP=document.getElementById('pConfPwd').value;
+    if(!oldP){toast('err',"L'ancien mot de passe est requis");return;}
+    if(!newU&&!newP){toast('err','Saisissez un nouveau username ou mot de passe');return;}
+    if(newP&&newP!==conP){toast('err','Les mots de passe ne correspondent pas');return;}
+    if(newP&&newP.length<6){toast('err','Mot de passe : 6 caractères minimum');return;}
+    const fd=new FormData();
+    fd.append('action','change_credentials');
+    fd.append('ancien_password',oldP);
+    fd.append('nouveau_username',newU);
+    fd.append('nouveau_password',newP);
+    fd.append('confirmer_password',conP);
+    const r=await fetch(API.p,{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.success){
+        toast('ok',d.message);
+        ['pOldPwd','pNewPwd','pConfPwd','pNewUser'].forEach(id=>document.getElementById(id).value='');
+        loadProfil();
+    }else toast('err',d.message);
+}
+
+// HELPERS
+function closeMo(id){document.getElementById(id).classList.remove('open');}
+function fmtMoney(n){return Number(n).toLocaleString('fr-FR');}
+function fmtDate(s,t=false){
+    if(!s)return'';const d=new Date(s);
+    const dt=d.toLocaleDateString('fr-FR');
+    return t?`${dt} à ${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`:dt;
+}
+function toast(type,msg){
+    const c=document.getElementById('toastC');
+    const el=document.createElement('div');
+    el.className=`toast ${type==='ok'?'t-ok':type==='err'?'t-err':'t-info'}`;
+    el.innerHTML=`<span>${type==='ok'?'✅':type==='err'?'❌':'ℹ️'}</span>${msg}`;
+    c.appendChild(el);setTimeout(()=>el.remove(),4000);
+}
+document.addEventListener('keydown',e=>{
+    if(e.key==='Escape')document.querySelectorAll('.mo.open').forEach(m=>m.classList.remove('open'));
+});
+</script>
+</body>
+</html>
